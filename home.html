@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Lost & Found - Dashboard</title>
+  <link rel="stylesheet" href="home.css" />
+</head>
+<body>
+
+  <header class="header">
+    <span class="header-title">Dashboard - Requests</span>
+    <button class="btn-logout" onclick="window.location.href='/logout'">Logout</button>
+  </header>
+
+  <div class="tabs-bar">
+    <button class="tab active" id="tab-pending" onclick="switchTab('pending')">PENDING REQUESTS</button>
+    <button class="tab" id="tab-browse" onclick="switchTab('browse')">BROWSE ITEMS</button>
+  </div>
+  <div class="tabs-divider"></div>
+
+  <div id="panel-pending" class="panel">
+    <div class="card-grid" id="pending-grid">
+      <div class="loading">Loading your items…</div>
+    </div>
+  </div>
+
+  <div id="panel-browse" class="panel hidden">
+    <div class="browse-filters">
+      <div class="search-box">
+        <svg class="search-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="9" cy="9" r="6"/><line x1="13.5" y1="13.5" x2="18" y2="18"/>
+        </svg>
+        <input type="text" id="searchInput" placeholder="Search items..." oninput="filterBrowse()" />
+      </div>
+      <div class="category-select-wrap">
+        <label class="category-label">Category</label>
+        <select id="categoryFilter" onchange="filterBrowse()">
+          <option value="">All Categories</option>
+          <option>Electronics</option>
+          <option>Stationery</option>
+          <option>Clothing</option>
+          <option>Books</option>
+          <option>Sport</option>
+          <option>Other</option>
+        </select>
+      </div>
+      <div class="type-toggle">
+        <button class="toggle-btn active" id="toggle-all" onclick="setTypeFilter('', this)">All</button>
+        <button class="toggle-btn" id="toggle-lost" onclick="setTypeFilter('lost', this)">Lost</button>
+        <button class="toggle-btn" id="toggle-found" onclick="setTypeFilter('found', this)">Found</button>
+      </div>
+    </div>
+    <p class="results-count" id="resultsCount"></p>
+    <div class="card-grid browse-grid" id="browse-grid">
+      <div class="loading">Loading items…</div>
+    </div>
+  </div>
+
+  <div class="modal-overlay hidden" id="modalOverlay" onclick="closeModalOutside(event)">
+    <div class="modal">
+      <h2 class="modal-title">Report an Item</h2>
+
+      <p class="modal-label">Item Type</p>
+      <div class="modal-type-row">
+        <button class="type-btn active" id="typeLost" onclick="setItemType('lost')">
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16">
+            <circle cx="10" cy="10" r="7"/><line x1="10" y1="7" x2="10" y2="10"/><circle cx="10" cy="13" r="0.5" fill="currentColor"/>
+          </svg>
+          LOST ITEM
+        </button>
+        <button class="type-btn" id="typeFound" onclick="setItemType('found')">
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16">
+            <polyline points="4,10 8,14 16,6"/>
+          </svg>
+          FOUND ITEM
+        </button>
+      </div>
+
+      <div class="modal-row">
+        <div class="modal-field">
+          <select id="modalCategory">
+            <option value="" disabled selected>Category *</option>
+            <option>Electronics</option>
+            <option>Stationery</option>
+            <option>Clothing</option>
+            <option>Books</option>
+            <option>Sport</option>
+            <option>Other</option>
+          </select>
+        </div>
+        <div class="modal-field">
+          <input type="text" id="modalName" placeholder="Item Name *" maxlength="100" />
+        </div>
+      </div>
+
+      <div class="modal-field full">
+        <textarea id="modalDescription" placeholder="Description *" rows="3" maxlength="500"></textarea>
+      </div>
+
+      <div class="modal-row">
+        <div class="modal-field">
+          <select id="modalLocation">
+            <option value="" disabled selected>Last Known Location *</option>
+            <option>Library</option>
+            <option>Canteen</option>
+            <option>Science Block</option>
+            <option>Math Block</option>
+            <option>English Block</option>
+            <option>Music Block</option>
+            <option>TAS Block</option>
+            <option>Food Tech Block</option>
+            <option>Art Block</option>
+            <option>History Block</option>
+            <option>Oval</option>
+            <option>Quad</option>
+            <option>Anzac Garden</option>
+            <option>Senior Area</option>
+            <option>Other</option>
+          </select>
+        </div>
+        <div class="modal-field">
+          <input type="date" id="modalDate" />
+        </div>
+      </div>
+
+      <div class="modal-row">
+        <div class="modal-field">
+          <input type="text" id="modalContactName" placeholder="Your Name *" maxlength="80" />
+        </div>
+        <div class="modal-field">
+          <input type="email" id="modalContactEmail" placeholder="Contact Email *" maxlength="120" />
+        </div>
+      </div>
+
+      <div class="modal-field full">
+        <input type="url" id="modalImageUrl" placeholder="Image URL (Optional)" maxlength="500" />
+        <span class="modal-hint">Paste a URL to an image of the item if available</span>
+      </div>
+
+      <p class="modal-error" id="modalError"></p>
+
+      <div class="modal-actions">
+        <button class="btn-cancel" onclick="closeModal()">CANCEL</button>
+        <button class="btn-submit" onclick="submitReport()">SUBMIT REPORT</button>
+      </div>
+    </div>
+  </div>
+
+  <button class="fab" onclick="openModal()">
+    <svg viewBox="0 0 20 20" fill="currentColor" width="18" height="18">
+      <line x1="10" y1="3" x2="10" y2="17" stroke="white" stroke-width="2.5" stroke-linecap="round"/>
+      <line x1="3" y1="10" x2="17" y2="10" stroke="white" stroke-width="2.5" stroke-linecap="round"/>
+    </svg>
+    REPORT A MISSING ITEM
+  </button>
+
+  <button class="help-btn" title="Help">?</button>
+
+  <script src="home.js"></script>
+</body>
+</html>
