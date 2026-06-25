@@ -1,0 +1,165 @@
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  height: 100vh;
+  font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+  overflow: hidden;
+}
+
+.container {
+  position: relative;
+  width: 100%;
+  height: 100vh;
+  display: flex;
+  overflow: hidden;
+}
+
+.form-side {
+  width: 50%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #fff;
+}
+
+.form-box {
+  background: #fff;
+  border-radius: 20px;
+  padding: 40px 36px;
+  width: 320px;
+  box-shadow: 0 8px 32px rgba(0,0,0,0.12);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.form-box h2 {
+  font-size: 28px;
+  font-weight: 900;
+  letter-spacing: -0.03em;
+  color: #111;
+}
+
+.input-group {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.input-icon {
+  position: absolute;
+  left: 12px;
+  width: 18px;
+  height: 18px;
+  opacity: 0.5;
+  object-fit: contain;
+}
+
+.input-group input {
+  width: 100%;
+  height: 42px;
+  border: none;
+  border-radius: 999px;
+  background: #d4d4d4;
+  padding: 0 16px 0 38px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #111;
+  outline: none;
+}
+
+.input-group input::placeholder {
+  color: rgba(0,0,0,0.45);
+}
+
+.forgot {
+  font-size: 12px;
+  font-weight: 600;
+  color: rgba(0,0,0,0.5);
+  margin-top: -8px;
+  cursor: pointer;
+}
+
+.forgot:hover {
+  color: #111;
+}
+
+.error-msg {
+  font-size: 12px;
+  font-weight: 700;
+  color: #e53e3e;
+  min-height: 16px;
+}
+
+.btn-primary {
+  width: 100%;
+  height: 44px;
+  border: none;
+  border-radius: 999px;
+  background: #111;
+  color: #fff;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.04em;
+  cursor: pointer;
+  transition: background .2s ease;
+}
+
+.btn-primary:hover {
+  background: #333;
+}
+.switch-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 700;
+  color: rgba(0,0,0,0.6);
+}
+
+.btn-secondary {
+  height: 30px;
+  padding: 0 14px;
+  border: none;
+  border-radius: 999px;
+  background: #111;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 750;
+  cursor: pointer;
+  transition: background .2s ease;
+}
+
+.btn-secondary:hover {
+  background: #333;
+}
+
+.dark-panel {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 50%;
+  height: 100%;
+  background: #2b2f33;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.6s cubic-bezier(.77,0,.18,1);
+}
+
+.dark-panel.slide-right {
+  transform: translateX(100%);
+}
+
+.illustration {
+  width: 260px;
+  object-fit: contain;
+  pointer-events: none;
+}

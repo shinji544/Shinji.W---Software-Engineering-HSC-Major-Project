@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Study Planner - Login</title>
+  <link rel="stylesheet" href="login.css"/>
+  <script src="login.js"></script>
+</head>
+<body>
+
+  <div class="container">
+
+    <div class="form-side left-side">
+      <div class="form-box">
+        <h2>Sign up:</h2>
+        <div class="input-group">
+          <img src="envelope-solid 1.png" alt="" class="input-icon" />
+          <input type="email" placeholder="Email Address" id="registerEmail" />
+        </div>
+        <div class="input-group">
+          <img src="lock-solid 1.png" alt="" class="input-icon" />
+          <input type="password" placeholder="Password" id="registerPassword" />
+        </div>
+        <div class="input-group">
+          <img src="lock-solid 1.png" alt="" class="input-icon" />
+          <input type="password" placeholder="Confirm Password" id="confirmPassword" />
+        </div>
+        <p class="error-msg" id="registerError"></p>
+        <button class="btn-primary" onclick="handleRegister()">Register</button>
+        <div class="switch-row">
+          <span>Already made an account?</span>
+          <button class="btn-secondary" onclick="slideTo('login')">Login</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="form-side right-side">
+      <div class="form-box">
+        <h2>Welcome back!</h2>
+        <div class="input-group">
+          <img src="envelope-solid 1.png" alt="" class="input-icon" />
+          <input type="email" placeholder="Email Address" id="loginEmail" />
+        </div>
+        <div class="input-group">
+          <img src="lock-solid 1.png" alt="" class="input-icon" />
+          <input type="password" placeholder="Password" id="loginPassword" />
+        </div>
+        <p class="forgot" onclick="message()">Forgot Password</p>
+        <p class="error-msg" id="loginError"></p>
+        <button class="btn-primary" onclick="handleLogin()">Login</button>
+        <div class="switch-row">
+          <span>Haven't made an account?</span>
+          <button class="btn-secondary" onclick="slideTo('register')">Register</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="dark-panel" id="darkPanel">
+      <img src="cool image.png" alt="" class="illustration" />
+    </div>
+
+  </div>
+</body>
+</html>
