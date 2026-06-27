@@ -42,8 +42,6 @@ def init_db():
     conn.commit()
     conn.close()
 
-# ── Static pages ──────────────────────────────────────────────────────────────
-
 @app.route("/")
 def root():
     return send_from_directory(".", "login.html")
@@ -58,7 +56,19 @@ def home():
 def static_files(filename):
     return send_from_directory(".", filename)
 
-# ── Auth ──────────────────────────────────────────────────────────────────────
+@app.route("/service-worker.js")
+def service_worker():
+    return send_from_directory("static", "service-worker.js",
+                               mimetype="application/javascript")
+
+@app.route("/manifest.json")
+def manifest():
+    return send_from_directory("static", "manifest.json",
+                               mimetype="application/manifest+json")
+
+@app.route("/offline")
+def offline():
+    return send_from_directory(".", "offline.html")
 
 @app.route("/register", methods=["POST"])
 def register():
@@ -113,11 +123,8 @@ def logout():
     session.clear()
     return redirect("/")
 
-# ── Items API ─────────────────────────────────────────────────────────────────
-
 @app.route("/api/items", methods=["GET"])
 def get_all_items():
-    """Browse items - returns all items for the browse tab."""
     search = request.args.get("search", "").strip()
     category = request.args.get("category", "")
     item_type = request.args.get("type", "")
@@ -149,7 +156,6 @@ def get_all_items():
 
 @app.route("/api/my-items", methods=["GET"])
 def get_my_items():
-    """Pending requests - returns only the logged-in user's items."""
     if "user_id" not in session:
         return jsonify({"error": "Unauthorised"}), 401
 
@@ -167,7 +173,6 @@ def get_my_items():
 
 @app.route("/api/items", methods=["POST"])
 def report_item():
-    """Submit a new lost or found item report."""
     if "user_id" not in session:
         return jsonify({"error": "Unauthorised"}), 401
 
@@ -200,7 +205,6 @@ def report_item():
 
 @app.route("/api/items/<int:item_id>/status", methods=["PUT"])
 def update_status(item_id):
-    """Update item status — only the owner can do this."""
     if "user_id" not in session:
         return jsonify({"error": "Unauthorised"}), 401
 
@@ -226,7 +230,6 @@ def update_status(item_id):
 
 @app.route("/api/items/<int:item_id>", methods=["DELETE"])
 def delete_item(item_id):
-    """Delete an item — only the owner can do this."""
     if "user_id" not in session:
         return jsonify({"error": "Unauthorised"}), 401
 

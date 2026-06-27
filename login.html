@@ -6,6 +6,8 @@
   <title>Study Planner - Login</title>
   <link rel="stylesheet" href="login.css"/>
   <script src="login.js"></script>
+  <link rel="manifest" href="/manifest.json" />
+  <meta name="theme-color" content="#111111" />
 </head>
 <body>
 
@@ -59,5 +61,17 @@
     <div class="dark-panel" id="darkPanel"></div>
 
   </div>
+
+  <script>
+
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("/service-worker.js")
+          .then(reg => console.log("SW registered:", reg.scope))
+          .catch(err => console.error("SW registration failed:", err));
+      });
+    }
+  </script>
+
 </body>
 </html>
