@@ -4,9 +4,18 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Lost & Found - Dashboard</title>
-  <link rel="stylesheet" href="home.css" />
   <link rel="manifest" href="/manifest.json" />
   <meta name="theme-color" content="#111111" />
+  <link rel="stylesheet" href="home.css" />
+  <script>
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("/service-worker.js")
+          .then(reg => console.log("SW registered:", reg.scope))
+          .catch(err => console.error("SW registration failed:", err));
+      });
+    }
+  </script>
 </head>
 <body>
 
@@ -106,18 +115,15 @@
             <option value="" disabled selected>Last Known Location *</option>
             <option>Library</option>
             <option>Canteen</option>
-            <option>Science Block</option>
-            <option>Math Block</option>
-            <option>English Block</option>
-            <option>Music Block</option>
-            <option>TAS Block</option>
-            <option>Food Tech Block</option>
-            <option>Art Block</option>
-            <option>History Block</option>
+            <option>Science Lab 1</option>
+            <option>Science Lab 2</option>
+            <option>Science Lab 3</option>
+            <option>Music Room</option>
+            <option>Gym</option>
             <option>Oval</option>
-            <option>Quad</option>
-            <option>Anzac Garden</option>
-            <option>Senior Area</option>
+            <option>Classroom</option>
+            <option>Toilets</option>
+            <option>Office</option>
             <option>Other</option>
           </select>
         </div>
@@ -128,10 +134,14 @@
 
       <div class="modal-row">
         <div class="modal-field">
-          <input type="text" id="modalContactName" placeholder="Your Name *" maxlength="80" />
+          <input type="text" id="modalContactName" placeholder="Your Name (Optional)" maxlength="80" />
         </div>
         <div class="modal-field">
-          <input type="email" id="modalContactEmail" placeholder="Contact Email *" maxlength="120" />
+          <div class="tag-input-wrap" id="tagInputWrap">
+            <div class="tag-chips" id="tagChips"></div>
+            <input type="text" id="tagInput" placeholder="Tag a user by email…" autocomplete="off" />
+          </div>
+          <div class="tag-dropdown hidden" id="tagDropdown"></div>
         </div>
       </div>
 
@@ -149,6 +159,55 @@
     </div>
   </div>
 
+  <div class="modal-overlay hidden" id="detailOverlay" onclick="closeDetailOutside(event)">
+    <div class="modal" id="detailModal">
+      <div class="detail-header">
+        <div>
+          <h2 class="modal-title" id="detailName"></h2>
+          <div class="card-tags" id="detailTags" style="margin-top:6px;"></div>
+        </div>
+        <button class="btn-cancel" onclick="closeDetail()" style="font-size:20px;line-height:1;">×</button>
+      </div>
+
+      <div class="detail-image" id="detailImage"></div>
+
+      <div class="detail-grid">
+        <div class="detail-field">
+          <span class="detail-label">Category</span>
+          <span class="detail-value" id="detailCategory"></span>
+        </div>
+        <div class="detail-field">
+          <span class="detail-label">Location</span>
+          <span class="detail-value" id="detailLocation"></span>
+        </div>
+        <div class="detail-field">
+          <span class="detail-label">Date</span>
+          <span class="detail-value" id="detailDate"></span>
+        </div>
+        <div class="detail-field">
+          <span class="detail-label">Status</span>
+          <span class="detail-value" id="detailStatus"></span>
+        </div>
+        <div class="detail-field full">
+          <span class="detail-label">Description</span>
+          <span class="detail-value" id="detailDescription"></span>
+        </div>
+        <div class="detail-field">
+          <span class="detail-label">Reported by</span>
+          <span class="detail-value" id="detailReporter"></span>
+        </div>
+        <div class="detail-field">
+          <span class="detail-label">Contact name</span>
+          <span class="detail-value" id="detailContactName"></span>
+        </div>
+        <div class="detail-field full">
+          <span class="detail-label">Tagged users</span>
+          <span class="detail-value" id="detailTaggedUsers"></span>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <button class="fab" onclick="openModal()">
     <svg viewBox="0 0 20 20" fill="currentColor" width="18" height="18">
       <line x1="10" y1="3" x2="10" y2="17" stroke="white" stroke-width="2.5" stroke-linecap="round"/>
@@ -157,19 +216,6 @@
     REPORT A MISSING ITEM
   </button>
 
-  <button class="help-btn" title="Help">?</button>
-
-  <script 
-    src="home.js">
-
-    if ("serviceWorker" in navigator) {
-      window.addEventListener("load", () => {
-        navigator.serviceWorker.register("/service-worker.js")
-          .then(reg => console.log("SW registered:", reg.scope))
-          .catch(err => console.error("SW registration failed:", err));
-      });
-    }
-  </script>
-  
+  <script src="home.js"></script>
 </body>
 </html>

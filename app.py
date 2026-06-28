@@ -1,11 +1,10 @@
 from flask import Flask, request, jsonify, session, redirect, send_from_directory
 import sqlite3
 import os
-from datetime import date
 from werkzeug.security import generate_password_hash, check_password_hash
 
 app = Flask(__name__)
-app.secret_key = "replace_with_strong_random_key_in_production"
+app.secret_key = "replace_with_strong_random_key"
 
 DB_PATH = os.path.join(os.path.dirname(__file__), "database.db")
 
@@ -31,10 +30,20 @@ def init_db():
             description TEXT NOT NULL,
             location TEXT NOT NULL,
             date_reported TEXT NOT NULL,
-            contact_name TEXT NOT NULL,
-            contact_email TEXT NOT NULL,
+            contact_name TEXT,
             image_url TEXT,
             status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending', 'found', 'claimed')),
+            FOREIGN KEY (user_id) REFERENCES users(id)
+        )
+    """)
+
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS item_tags (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            item_id INTEGER NOT NULL,
+            user_id INTEGER NOT NULL,
+            UNIQUE(item_id, user_id),
+            FOREIGN KEY (item_id) REFERENCES items(id) ON DELETE CASCADE,
             FOREIGN KEY (user_id) REFERENCES users(id)
         )
     """)
@@ -69,6 +78,12 @@ def manifest():
 @app.route("/offline")
 def offline():
     return send_from_directory(".", "offline.html")
+
+@app.route("/api/session")
+def get_session():
+    if "user_id" not in session:
+        return jsonify({"email": None})
+    return jsonify({"email": session.get("email"), "user_id": session.get("user_id")})
 
 @app.route("/register", methods=["POST"])
 def register():
@@ -123,36 +138,116 @@ def logout():
     session.clear()
     return redirect("/")
 
+@app.route("/api/users/search")
+def search_users():
+    if "user_id" not in session:
+        return jsonify({"error": "Unauthorised"}), 401
+
+    q = request.args.get("q", "").strip().lower()
+    if len(q) < 2:
+        return jsonify([])
+
+    conn = sqlite3.connect(DB_PATH)
+    cursor = conn.cursor()
+    cursor.execute(
+        "SELECT email FROM users WHERE email LIKE ? AND id != ? LIMIT 8",
+        (f"%{q}%", session["user_id"])
+    )
+    rows = cursor.fetchall()
+    conn.close()
+
+    return jsonify([r[0] for r in rows])
+
+def attach_tags(cursor, item_ids):
+    if not item_ids:
+        return {}
+    placeholders = ",".join("?" * len(item_ids))
+    cursor.execute(f"""
+        SELECT it.item_id, u.email
+        FROM item_tags it
+        JOIN users u ON u.id = it.user_id
+        WHERE it.item_id IN ({placeholders})
+    """, item_ids)
+    tags = {}
+    for item_id, email in cursor.fetchall():
+        tags.setdefault(item_id, []).append(email)
+    return tags
+
 @app.route("/api/items", methods=["GET"])
 def get_all_items():
     search = request.args.get("search", "").strip()
     category = request.args.get("category", "")
     item_type = request.args.get("type", "")
+    current_user_id = session.get("user_id")
 
-    query = "SELECT id, type, name, category, description, location, date_reported, status FROM items WHERE 1=1"
+    query = """
+        SELECT i.id, i.type, i.name, i.category, i.description,
+               i.location, i.date_reported, i.status,
+               i.contact_name, u.email AS contact_email
+        FROM items i
+        JOIN users u ON u.id = i.user_id
+        WHERE 1=1
+    """
     params = []
 
     if search:
-        query += " AND (name LIKE ? OR description LIKE ? OR location LIKE ?)"
+        query += " AND (i.name LIKE ? OR i.description LIKE ? OR i.location LIKE ?)"
         like = f"%{search}%"
         params.extend([like, like, like])
     if category:
-        query += " AND category = ?"
+        query += " AND i.category = ?"
         params.append(category)
     if item_type in ("lost", "found"):
-        query += " AND type = ?"
+        query += " AND i.type = ?"
         params.append(item_type)
 
-    query += " ORDER BY date_reported DESC"
+    query += " ORDER BY i.date_reported DESC"
 
     conn = sqlite3.connect(DB_PATH)
     conn.row_factory = sqlite3.Row
     cursor = conn.cursor()
     cursor.execute(query, params)
-    rows = cursor.fetchall()
+    rows = [dict(r) for r in cursor.fetchall()]
+
+    item_ids = [r["id"] for r in rows]
+    tags = attach_tags(cursor, item_ids)
     conn.close()
 
-    return jsonify([dict(r) for r in rows])
+    for row in rows:
+        row["tags"] = tags.get(row["id"], [])
+        row["tagged_me"] = (
+            current_user_id is not None and
+            any(True for item_id, emails in tags.items()
+                if item_id == row["id"] and
+                session.get("email") in emails)
+        )
+
+    rows.sort(key=lambda r: (0 if r["tagged_me"] else 1))
+
+    return jsonify(rows)
+
+@app.route("/api/items/<int:item_id>", methods=["GET"])
+def get_item(item_id):
+    conn = sqlite3.connect(DB_PATH)
+    conn.row_factory = sqlite3.Row
+    cursor = conn.cursor()
+    cursor.execute("""
+        SELECT i.*, u.email AS contact_email
+        FROM items i
+        JOIN users u ON u.id = i.user_id
+        WHERE i.id = ?
+    """, (item_id,))
+    row = cursor.fetchone()
+    if not row:
+        conn.close()
+        return jsonify({"error": "Not found"}), 404
+
+    item = dict(row)
+    tags = attach_tags(cursor, [item_id])
+    conn.close()
+
+    item["tags"] = tags.get(item_id, [])
+    return jsonify(item)
 
 @app.route("/api/my-items", methods=["GET"])
 def get_my_items():
@@ -166,10 +261,15 @@ def get_my_items():
         "SELECT * FROM items WHERE user_id = ? ORDER BY date_reported DESC",
         (session["user_id"],)
     )
-    rows = cursor.fetchall()
+    rows = [dict(r) for r in cursor.fetchall()]
+    item_ids = [r["id"] for r in rows]
+    tags = attach_tags(cursor, item_ids)
     conn.close()
 
-    return jsonify([dict(r) for r in rows])
+    for row in rows:
+        row["tags"] = tags.get(row["id"], [])
+
+    return jsonify(rows)
 
 @app.route("/api/items", methods=["POST"])
 def report_item():
@@ -184,20 +284,39 @@ def report_item():
     location = data.get("location", "").strip()
     date_reported = data.get("date_reported", "").strip()
     contact_name = data.get("contact_name", "").strip()
-    contact_email = data.get("contact_email", "").strip()
     image_url = data.get("image_url", "").strip()
+    tagged_emails = data.get("tags", [])  
 
-    if not all([item_type, name, category, description, location, date_reported, contact_name, contact_email]):
+    if not all([item_type, name, category, description, location, date_reported]):
         return jsonify({"success": False, "message": "Please fill in all required fields."})
     if item_type not in ("lost", "found"):
         return jsonify({"success": False, "message": "Invalid item type."})
 
     conn = sqlite3.connect(DB_PATH)
     cursor = conn.cursor()
+
     cursor.execute("""
-        INSERT INTO items (user_id, type, name, category, description, location, date_reported, contact_name, contact_email, image_url, status)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending')
-    """, (session["user_id"], item_type, name, category, description, location, date_reported, contact_name, contact_email, image_url or None))
+        INSERT INTO items (user_id, type, name, category, description,
+                           location, date_reported, contact_name, image_url, status)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending')
+    """, (session["user_id"], item_type, name, category, description,
+          location, date_reported, contact_name or None, image_url or None))
+
+    item_id = cursor.lastrowid
+
+    for email in tagged_emails:
+        email = email.strip().lower()
+        cursor.execute("SELECT id FROM users WHERE email = ?", (email,))
+        user_row = cursor.fetchone()
+        if user_row:
+            try:
+                cursor.execute(
+                    "INSERT INTO item_tags (item_id, user_id) VALUES (?, ?)",
+                    (item_id, user_row[0])
+                )
+            except sqlite3.IntegrityError:
+                pass  
+
     conn.commit()
     conn.close()
 
