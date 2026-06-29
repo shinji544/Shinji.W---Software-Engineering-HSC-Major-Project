@@ -1,12 +1,25 @@
-from flask import Flask, request, jsonify, session, redirect, send_from_directory
+from flask import Flask, request, jsonify, session, redirect, send_from_directory, g
 import sqlite3
 import os
 from werkzeug.security import generate_password_hash, check_password_hash
 
 app = Flask(__name__)
-app.secret_key = "replace_with_strong_random_key"
+app.secret_key = "a3f8c2e1d4b7f6a9e2c5d8f1b4e7a0c3d6f9b2e5a8c1d4f7b0e3a6c9d2f5b8e1"
+app.config["MAX_CONTENT_LENGTH"] = 4 * 1024 * 1024
 
 DB_PATH = os.path.join(os.path.dirname(__file__), "database.db")
+
+def get_db():
+    if "db" not in g:
+        g.db = sqlite3.connect(DB_PATH)
+        g.db.row_factory = sqlite3.Row
+    return g.db
+
+@app.teardown_appcontext
+def close_db(error):
+    db = g.pop("db", None)
+    if db is not None:
+        db.close()
 
 def init_db():
     conn = sqlite3.connect(DB_PATH)
@@ -31,7 +44,7 @@ def init_db():
             location TEXT NOT NULL,
             date_reported TEXT NOT NULL,
             contact_name TEXT,
-            image_url TEXT,
+            image_data TEXT,
             status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending', 'found', 'claimed')),
             FOREIGN KEY (user_id) REFERENCES users(id)
         )
@@ -102,11 +115,9 @@ def register():
     hashed = generate_password_hash(password)
 
     try:
-        conn = sqlite3.connect(DB_PATH)
-        cursor = conn.cursor()
-        cursor.execute("INSERT INTO users (email, password) VALUES (?, ?)", (email, hashed))
-        conn.commit()
-        conn.close()
+        db = get_db()
+        db.execute("INSERT INTO users (email, password) VALUES (?, ?)", (email, hashed))
+        db.commit()
         return jsonify({"success": True, "message": "Account created! Please log in."})
     except sqlite3.IntegrityError:
         return jsonify({"success": False, "message": "An account with this email already exists."})
@@ -120,18 +131,14 @@ def login():
     if not email or not password:
         return jsonify({"success": False, "message": "Please fill in all fields."})
 
-    conn = sqlite3.connect(DB_PATH)
-    cursor = conn.cursor()
-    cursor.execute("SELECT id, password FROM users WHERE email = ?", (email,))
-    row = cursor.fetchone()
-    conn.close()
+    db = get_db()
+    row = db.execute("SELECT id, password FROM users WHERE email = ?", (email,)).fetchone()
 
-    if row and check_password_hash(row[1], password):
-        session["user_id"] = row[0]
+    if row and check_password_hash(row["password"], password):
+        session["user_id"] = row["id"]
         session["email"] = email
         return jsonify({"success": True})
-    else:
-        return jsonify({"success": False, "message": "Incorrect email or password."})
+    return jsonify({"success": False, "message": "Incorrect email or password."})
 
 @app.route("/logout")
 def logout():
@@ -147,30 +154,28 @@ def search_users():
     if len(q) < 2:
         return jsonify([])
 
-    conn = sqlite3.connect(DB_PATH)
-    cursor = conn.cursor()
-    cursor.execute(
+    db = get_db()
+    rows = db.execute(
         "SELECT email FROM users WHERE email LIKE ? AND id != ? LIMIT 8",
         (f"%{q}%", session["user_id"])
-    )
-    rows = cursor.fetchall()
-    conn.close()
+    ).fetchall()
 
-    return jsonify([r[0] for r in rows])
+    return jsonify([r["email"] for r in rows])
 
-def attach_tags(cursor, item_ids):
+def attach_tags(db, item_ids):
     if not item_ids:
         return {}
     placeholders = ",".join("?" * len(item_ids))
-    cursor.execute(f"""
+    rows = db.execute(f"""
         SELECT it.item_id, u.email
         FROM item_tags it
         JOIN users u ON u.id = it.user_id
         WHERE it.item_id IN ({placeholders})
-    """, item_ids)
+    """, item_ids).fetchall()
+
     tags = {}
-    for item_id, email in cursor.fetchall():
-        tags.setdefault(item_id, []).append(email)
+    for row in rows:
+        tags.setdefault(row["item_id"], []).append(row["email"])
     return tags
 
 @app.route("/api/items", methods=["GET"])
@@ -178,7 +183,6 @@ def get_all_items():
     search = request.args.get("search", "").strip()
     category = request.args.get("category", "")
     item_type = request.args.get("type", "")
-    current_user_id = session.get("user_id")
 
     query = """
         SELECT i.id, i.type, i.name, i.category, i.description,
@@ -203,50 +207,34 @@ def get_all_items():
 
     query += " ORDER BY i.date_reported DESC"
 
-    conn = sqlite3.connect(DB_PATH)
-    conn.row_factory = sqlite3.Row
-    cursor = conn.cursor()
-    cursor.execute(query, params)
-    rows = [dict(r) for r in cursor.fetchall()]
-
+    db = get_db()
+    rows = [dict(r) for r in db.execute(query, params).fetchall()]
     item_ids = [r["id"] for r in rows]
-    tags = attach_tags(cursor, item_ids)
-    conn.close()
+    tags = attach_tags(db, item_ids)
+    current_email = session.get("email")
 
     for row in rows:
         row["tags"] = tags.get(row["id"], [])
-        row["tagged_me"] = (
-            current_user_id is not None and
-            any(True for item_id, emails in tags.items()
-                if item_id == row["id"] and
-                session.get("email") in emails)
-        )
+        row["tagged_me"] = current_email in row["tags"] if current_email else False
 
-    rows.sort(key=lambda r: (0 if r["tagged_me"] else 1))
-
+    rows.sort(key=lambda r: 0 if r["tagged_me"] else 1)
     return jsonify(rows)
 
 @app.route("/api/items/<int:item_id>", methods=["GET"])
 def get_item(item_id):
-    conn = sqlite3.connect(DB_PATH)
-    conn.row_factory = sqlite3.Row
-    cursor = conn.cursor()
-    cursor.execute("""
+    db = get_db()
+    row = db.execute("""
         SELECT i.*, u.email AS contact_email
         FROM items i
         JOIN users u ON u.id = i.user_id
         WHERE i.id = ?
-    """, (item_id,))
-    row = cursor.fetchone()
+    """, (item_id,)).fetchone()
+
     if not row:
-        conn.close()
         return jsonify({"error": "Not found"}), 404
 
     item = dict(row)
-    tags = attach_tags(cursor, [item_id])
-    conn.close()
-
-    item["tags"] = tags.get(item_id, [])
+    item["tags"] = attach_tags(db, [item_id]).get(item_id, [])
     return jsonify(item)
 
 @app.route("/api/my-items", methods=["GET"])
@@ -254,18 +242,14 @@ def get_my_items():
     if "user_id" not in session:
         return jsonify({"error": "Unauthorised"}), 401
 
-    conn = sqlite3.connect(DB_PATH)
-    conn.row_factory = sqlite3.Row
-    cursor = conn.cursor()
-    cursor.execute(
+    db = get_db()
+    rows = [dict(r) for r in db.execute(
         "SELECT * FROM items WHERE user_id = ? ORDER BY date_reported DESC",
         (session["user_id"],)
-    )
-    rows = [dict(r) for r in cursor.fetchall()]
-    item_ids = [r["id"] for r in rows]
-    tags = attach_tags(cursor, item_ids)
-    conn.close()
+    ).fetchall()]
 
+    item_ids = [r["id"] for r in rows]
+    tags = attach_tags(db, item_ids)
     for row in rows:
         row["tags"] = tags.get(row["id"], [])
 
@@ -284,42 +268,37 @@ def report_item():
     location = data.get("location", "").strip()
     date_reported = data.get("date_reported", "").strip()
     contact_name = data.get("contact_name", "").strip()
-    image_url = data.get("image_url", "").strip()
-    tagged_emails = data.get("tags", [])  
+    image_data = data.get("image_data", "").strip()
+    tagged_emails = data.get("tags", [])
 
     if not all([item_type, name, category, description, location, date_reported]):
         return jsonify({"success": False, "message": "Please fill in all required fields."})
     if item_type not in ("lost", "found"):
         return jsonify({"success": False, "message": "Invalid item type."})
 
-    conn = sqlite3.connect(DB_PATH)
-    cursor = conn.cursor()
-
-    cursor.execute("""
+    db = get_db()
+    cursor = db.execute("""
         INSERT INTO items (user_id, type, name, category, description,
-                           location, date_reported, contact_name, image_url, status)
+                           location, date_reported, contact_name, image_data, status)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending')
     """, (session["user_id"], item_type, name, category, description,
-          location, date_reported, contact_name or None, image_url or None))
+          location, date_reported, contact_name or None, image_data or None))
 
     item_id = cursor.lastrowid
 
     for email in tagged_emails:
         email = email.strip().lower()
-        cursor.execute("SELECT id FROM users WHERE email = ?", (email,))
-        user_row = cursor.fetchone()
+        user_row = db.execute("SELECT id FROM users WHERE email = ?", (email,)).fetchone()
         if user_row:
             try:
-                cursor.execute(
+                db.execute(
                     "INSERT INTO item_tags (item_id, user_id) VALUES (?, ?)",
-                    (item_id, user_row[0])
+                    (item_id, user_row["id"])
                 )
             except sqlite3.IntegrityError:
-                pass  
+                pass
 
-    conn.commit()
-    conn.close()
-
+    db.commit()
     return jsonify({"success": True, "message": "Item reported successfully."})
 
 @app.route("/api/items/<int:item_id>/status", methods=["PUT"])
@@ -333,17 +312,14 @@ def update_status(item_id):
     if new_status not in ("pending", "found", "claimed"):
         return jsonify({"success": False, "message": "Invalid status."})
 
-    conn = sqlite3.connect(DB_PATH)
-    cursor = conn.cursor()
-    cursor.execute(
+    db = get_db()
+    cursor = db.execute(
         "UPDATE items SET status = ? WHERE id = ? AND user_id = ?",
         (new_status, item_id, session["user_id"])
     )
-    updated = cursor.rowcount
-    conn.commit()
-    conn.close()
+    db.commit()
 
-    if updated == 0:
+    if cursor.rowcount == 0:
         return jsonify({"success": False, "message": "Item not found or access denied."})
     return jsonify({"success": True})
 
@@ -352,17 +328,14 @@ def delete_item(item_id):
     if "user_id" not in session:
         return jsonify({"error": "Unauthorised"}), 401
 
-    conn = sqlite3.connect(DB_PATH)
-    cursor = conn.cursor()
-    cursor.execute(
+    db = get_db()
+    cursor = db.execute(
         "DELETE FROM items WHERE id = ? AND user_id = ?",
         (item_id, session["user_id"])
     )
-    deleted = cursor.rowcount
-    conn.commit()
-    conn.close()
+    db.commit()
 
-    if deleted == 0:
+    if cursor.rowcount == 0:
         return jsonify({"success": False, "message": "Item not found or access denied."})
     return jsonify({"success": True})
 

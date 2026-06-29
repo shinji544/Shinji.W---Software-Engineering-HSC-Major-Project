@@ -3,67 +3,12 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Study Planner - Login</title>
+  <title>Lost & Found - Login</title>
+  <link rel="manifest" href="/manifest.json" />
+  <meta name="theme-color" content="#011638" />
   <link rel="stylesheet" href="login.css"/>
   <script src="login.js"></script>
-  <link rel="manifest" href="/manifest.json" />
-  <meta name="theme-color" content="#111111" />
-</head>
-<body>
-
-  <div class="container">
-
-    <div class="form-side left-side">
-      <div class="form-box">
-        <h2>Sign up:</h2>
-        <div class="input-group">
-          <img src="envelope-solid 1.png" alt="" class="input-icon" />
-          <input type="email" placeholder="Email Address" id="registerEmail" />
-        </div>
-        <div class="input-group">
-          <img src="lock-solid 1.png" alt="" class="input-icon" />
-          <input type="password" placeholder="Password" id="registerPassword" />
-        </div>
-        <div class="input-group">
-          <img src="lock-solid 1.png" alt="" class="input-icon" />
-          <input type="password" placeholder="Confirm Password" id="confirmPassword" />
-        </div>
-        <p class="error-msg" id="registerError"></p>
-        <button class="btn-primary" onclick="handleRegister()">Register</button>
-        <div class="switch-row">
-          <span>Already made an account?</span>
-          <button class="btn-secondary" onclick="slideTo('login')">Login</button>
-        </div>
-      </div>
-    </div>
-
-    <div class="form-side right-side">
-      <div class="form-box">
-        <h2>Welcome back!</h2>
-        <div class="input-group">
-          <img src="envelope-solid 1.png" alt="" class="input-icon" />
-          <input type="email" placeholder="Email Address" id="loginEmail" />
-        </div>
-        <div class="input-group">
-          <img src="lock-solid 1.png" alt="" class="input-icon" />
-          <input type="password" placeholder="Password" id="loginPassword" />
-        </div>
-        <p class="forgot" onclick="message()">Forgot Password</p>
-        <p class="error-msg" id="loginError"></p>
-        <button class="btn-primary" onclick="handleLogin()">Login</button>
-        <div class="switch-row">
-          <span>Haven't made an account?</span>
-          <button class="btn-secondary" onclick="slideTo('register')">Register</button>
-        </div>
-      </div>
-    </div>
-
-    <div class="dark-panel" id="darkPanel"></div>
-
-  </div>
-
   <script>
-
     if ("serviceWorker" in navigator) {
       window.addEventListener("load", () => {
         navigator.serviceWorker.register("/service-worker.js")
@@ -72,6 +17,73 @@
       });
     }
   </script>
+</head>
+<body>
+  <div class="container">
 
+    <div class="form-side left-side">
+      <div class="form-box">
+        <h2>Create account</h2>
+        <p class="subtitle">Join to report and track lost items</p>
+        <div class="input-group">
+          <img src="envelope-solid 1.png" alt="" class="input-icon" />
+          <input type="email" placeholder="Email address" id="registerEmail" />
+        </div>
+        <div class="input-group">
+          <img src="lock-solid 1.png" alt="" class="input-icon" />
+          <input type="password" placeholder="Password" id="registerPassword" />
+        </div>
+        <div class="input-group">
+          <img src="lock-solid 1.png" alt="" class="input-icon" />
+          <input type="password" placeholder="Confirm password" id="confirmPassword" />
+        </div>
+        <p class="error-msg" id="registerError"></p>
+        <button class="btn-primary" onclick="handleRegister()">Create Account</button>
+        <div class="switch-row">
+          <span>Already have an account?</span>
+          <button class="btn-secondary" onclick="slideTo('login')">Login</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="form-side right-side">
+      <div class="form-box">
+        <h2>Welcome back</h2>
+        <p class="subtitle">Sign in to your account</p>
+        <div class="input-group">
+          <img src="envelope-solid 1.png" alt="" class="input-icon" />
+          <input type="email" placeholder="Email address" id="loginEmail" />
+        </div>
+        <div class="input-group">
+          <img src="lock-solid 1.png" alt="" class="input-icon" />
+          <input type="password" placeholder="Password" id="loginPassword" />
+        </div>
+        <p class="forgot" onclick="message()">Forgot password?</p>
+        <p class="error-msg" id="loginError"></p>
+        <button class="btn-primary" onclick="handleLogin()">Sign In</button>
+        <div class="switch-row">
+          <span>Don't have an account?</span>
+          <button class="btn-secondary" onclick="slideTo('register')">Register</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="dark-panel" id="darkPanel">
+      <div class="panel-logo">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+             stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="11" cy="11" r="7"/>
+          <line x1="16.5" y1="16.5" x2="22" y2="22"/>
+        </svg>
+      </div>
+
+      <div class="panel-title">Lost & Found</div>
+
+      <div class="panel-subtitle">
+        A smarter way to report, track and recover lost items at school
+      </div>
+    </div>
+
+  </div>
 </body>
 </html>

@@ -4,14 +4,19 @@ let currentTypeFilter = "";
 let currentItemType = "lost";
 let taggedEmails = [];
 let currentUserEmail = null;
+let currentImageData = null;
 
 document.addEventListener("DOMContentLoaded", async () => {
+
   const res = await fetch("/api/session");
   const data = await res.json();
   currentUserEmail = data.email;
+  const userEl = document.getElementById("headerUser");
+  if (userEl && data.email) userEl.textContent = "Logged in as: " + data.email;
 
   loadPendingItems();
   initTagInput();
+  initCharCounts();
 });
 
 function switchTab(tab) {
@@ -46,8 +51,8 @@ function renderPendingCards(items) {
   grid.innerHTML = items.map(item => `
     <div class="item-card">
       <div class="card-image">
-        ${item.image_url
-          ? `<img src="${escHtml(item.image_url)}" alt="${escHtml(item.name)}"
+        ${item.image_data
+          ? `<img src="${escHtml(item.image_data)}" alt="${escHtml(item.name)}"
                onerror="this.parentElement.innerHTML='<span class=card-image-placeholder>${escHtml(item.name)}</span>'" />`
           : `<span class="card-image-placeholder">${escHtml(item.name)}</span>`}
       </div>
@@ -208,6 +213,7 @@ function renderBrowseCards(items) {
 }
 
 async function openDetail(itemId) {
+  document.getElementById("detailOverlay").style.display = "flex";
   const res = await fetch(`/api/items/${itemId}`);
   if (!res.ok) return;
   const item = await res.json();
@@ -219,10 +225,18 @@ async function openDetail(itemId) {
     <span class="tag tag-${item.type}" style="margin-left:4px;">${cap(item.type)}</span>`;
 
   const imgEl = document.getElementById("detailImage");
-  imgEl.innerHTML = item.image_url
-    ? `<img src="${escHtml(item.image_url)}" alt="${escHtml(item.name)}"
-         onerror="this.parentElement.textContent='No image available'" />`
-    : "No image available";
+  if (item.image_data) {
+    lightboxSrc = item.image_data;
+    imgEl.innerHTML = `<img src="${escHtml(item.image_data)}" alt="${escHtml(item.name)}"
+      onerror="this.parentElement.textContent='No image available';this.parentElement.style.cursor='default';" />`;
+    imgEl.title = "Click to view full image";
+    imgEl.style.cursor = "pointer";
+  } else {
+    lightboxSrc = null;
+    imgEl.innerHTML = "No image available";
+    imgEl.style.cursor = "default";
+    imgEl.title = "";
+  }
 
   document.getElementById("detailCategory").textContent = item.category;
   document.getElementById("detailLocation").textContent = item.location;
@@ -239,6 +253,7 @@ async function openDetail(itemId) {
 
 function closeDetail() {
   document.getElementById("detailOverlay").classList.add("hidden");
+  document.getElementById("detailOverlay").style.display = "";
 }
 
 function closeDetailOutside(e) {
@@ -247,12 +262,14 @@ function closeDetailOutside(e) {
 
 function openModal() {
   document.getElementById("modalOverlay").classList.remove("hidden");
+  document.getElementById("modalOverlay").style.display = "flex";
   document.getElementById("modalDate").value = getTodayDateString();
   document.getElementById("modalError").textContent = "";
 }
 
 function closeModal() {
   document.getElementById("modalOverlay").classList.add("hidden");
+  document.getElementById("modalOverlay").style.display = "";
   resetModal();
 }
 
@@ -265,10 +282,14 @@ function resetModal() {
     document.getElementById(id).value = "";
   });
   document.getElementById("modalCategory").selectedIndex = 0;
-  document.getElementById("modalLocation").selectedIndex = 0;
+  document.getElementById("modalLocation").value = "";
+  document.getElementById("modalDescription").value = "";
   document.getElementById("modalError").textContent = "";
+  updateCharCount("modalLocation", "locationCount", 60);
+  updateCharCount("modalDescription", "descCount", 300);
   taggedEmails = [];
   renderTagChips();
+  removeImage();
   setItemType("lost");
 }
 
@@ -282,14 +303,14 @@ async function submitReport() {
   const name = document.getElementById("modalName").value.trim();
   const category = document.getElementById("modalCategory").value;
   const description = document.getElementById("modalDescription").value.trim();
-  const location = document.getElementById("modalLocation").value;
+  const location = document.getElementById("modalLocation").value.trim();
   const date_reported = document.getElementById("modalDate").value;
   const contact_name = document.getElementById("modalContactName").value.trim();
-  const image_url = document.getElementById("modalImageUrl").value.trim();
+  
   const error = document.getElementById("modalError");
 
   if (!name || !category || !description || !location || !date_reported) {
-    error.textContent = "Please fill in all required fields.";
+    error.textContent = "Please fill in all required fields. (* required)";
     return;
   }
 
@@ -300,7 +321,7 @@ async function submitReport() {
       type: currentItemType,
       name, category, description, location,
       date_reported, contact_name,
-      image_url: image_url || "",
+      image_data: currentImageData || "",
       tags: taggedEmails
     })
   });
@@ -352,7 +373,7 @@ function initTagInput() {
 
 async function searchUsers(q) {
   const dropdown = document.getElementById("tagDropdown");
-  if (q.length < 2) { dropdown.classList.add("hidden"); return; }
+  if (q.length < 1) { dropdown.classList.add("hidden"); return; }
 
   const res = await fetch(`/api/users/search?q=${encodeURIComponent(q)}`);
   const emails = await res.json();
@@ -390,6 +411,28 @@ function renderTagChips() {
   ).join("");
 }
 
+function updateCharCount(inputId, countId, max) {
+  const input = document.getElementById(inputId);
+  const counter = document.getElementById(countId);
+  if (!input || !counter) return;
+  const len = input.value.length;
+  counter.textContent = `${len} / ${max}`;
+  counter.className = "modal-hint char-count";
+  if (len >= max) counter.classList.add("danger");
+  else if (len >= max * 0.8) counter.classList.add("warn");
+}
+
+function initCharCounts() {
+  const fields = [
+    { id: "modalLocation", countId: "locationCount", max: 60 },
+    { id: "modalDescription", countId: "descCount", max: 300 }
+  ];
+  fields.forEach(({ id, countId, max }) => {
+    const el = document.getElementById(id);
+    if (el) el.addEventListener("input", () => updateCharCount(id, countId, max));
+  });
+}
+
 function escHtml(str) {
   return String(str)
     .replace(/&/g, "&amp;").replace(/</g, "&lt;")
@@ -417,4 +460,57 @@ function iconTag() {
   return `<svg width="11" height="11" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.5">
     <path d="M12 2L2 7l10 5 10-5-10-5z"/>
   </svg>`;
+}
+
+function handleImageUpload(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+
+  if (file.size > 1.5 * 1024 * 1024) {
+    document.getElementById("modalError").textContent = "Image must be under 1.5MB.";
+    event.target.value = "";
+    return;
+  }
+
+  const reader = new FileReader();
+  reader.onload = function(e) {
+    currentImageData = e.target.result;
+
+    document.getElementById("imagePreviewImg").src = currentImageData;
+
+    document.getElementById("imagePreview").style.display = "block";
+    document.getElementById("imageUploadBtn").style.display = "none";
+  };
+  reader.onerror = function() {
+    document.getElementById("modalError").textContent = "Failed to read image file.";
+  };
+  reader.readAsDataURL(file);
+}
+
+function removeImage() {
+  currentImageData = null;
+
+  const fileInput = document.getElementById("modalImageFile");
+  if (fileInput) fileInput.value = "";
+
+  const previewImg = document.getElementById("imagePreviewImg");
+  if (previewImg) previewImg.src = "";
+
+  const preview = document.getElementById("imagePreview");
+  if (preview) preview.style.display = "none";
+
+  const btn = document.getElementById("imageUploadBtn");
+  if (btn) btn.style.display = "";
+}
+
+let lightboxSrc = null;
+
+function openLightbox() {
+  if (!lightboxSrc) return;
+  document.getElementById("lightboxImg").src = lightboxSrc;
+  document.getElementById("lightbox").classList.remove("hidden");
+}
+
+function closeLightbox() {
+  document.getElementById("lightbox").classList.add("hidden");
 }
