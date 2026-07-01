@@ -5,6 +5,7 @@ let currentItemType = "lost";
 let taggedEmails = [];
 let currentUserEmail = null;
 let currentImageData = null;
+let lightboxSrc = null;
 
 document.addEventListener("DOMContentLoaded", async () => {
 
@@ -278,7 +279,7 @@ function closeModalOutside(e) {
 }
 
 function resetModal() {
-  ["modalName", "modalDescription", "modalContactName", "modalImageUrl"].forEach(id => {
+  ["modalName", "modalDescription", "modalContactName"].forEach(id => {
     document.getElementById(id).value = "";
   });
   document.getElementById("modalCategory").selectedIndex = 0;
@@ -310,7 +311,7 @@ async function submitReport() {
   const error = document.getElementById("modalError");
 
   if (!name || !category || !description || !location || !date_reported) {
-    error.textContent = "Please fill in all required fields. (* required)";
+    error.textContent = "Please fill in all required fields.";
     return;
   }
 
@@ -502,8 +503,6 @@ function removeImage() {
   const btn = document.getElementById("imageUploadBtn");
   if (btn) btn.style.display = "";
 }
-
-let lightboxSrc = null;
 
 function openLightbox() {
   if (!lightboxSrc) return;

@@ -1,13 +1,40 @@
 from flask import Flask, request, jsonify, session, redirect, send_from_directory, g
 import sqlite3
 import os
+import time
 from werkzeug.security import generate_password_hash, check_password_hash
 
 app = Flask(__name__)
-app.secret_key = "a3f8c2e1d4b7f6a9e2c5d8f1b4e7a0c3d6f9b2e5a8c1d4f7b0e3a6c9d2f5b8e1"
+app.secret_key = "replace_with_strong_random_key_in_production"
 app.config["MAX_CONTENT_LENGTH"] = 4 * 1024 * 1024
 
 DB_PATH = os.path.join(os.path.dirname(__file__), "database.db")
+
+failed_login_attempts = {}
+MAX_ATTEMPTS = 5
+LOCKOUT_SECONDS = 60
+
+def is_locked_out(key):
+    record = failed_login_attempts.get(key)
+    if not record:
+        return False
+    count, locked_until = record
+    if locked_until and time.time() < locked_until:
+        return True
+    if locked_until and time.time() >= locked_until:
+        failed_login_attempts.pop(key, None)
+    return False
+
+def register_failed_attempt(key):
+    count, _ = failed_login_attempts.get(key, (0, None))
+    count += 1
+    if count >= MAX_ATTEMPTS:
+        failed_login_attempts[key] = (count, time.time() + LOCKOUT_SECONDS)
+    else:
+        failed_login_attempts[key] = (count, None)
+
+def clear_failed_attempts(key):
+    failed_login_attempts.pop(key, None)
 
 def get_db():
     if "db" not in g:
@@ -131,13 +158,19 @@ def login():
     if not email or not password:
         return jsonify({"success": False, "message": "Please fill in all fields."})
 
+    if is_locked_out(email):
+        return jsonify({"success": False, "message": "Too many failed attempts. Please try again in a minute."})
+
     db = get_db()
     row = db.execute("SELECT id, password FROM users WHERE email = ?", (email,)).fetchone()
 
     if row and check_password_hash(row["password"], password):
+        clear_failed_attempts(email)
         session["user_id"] = row["id"]
         session["email"] = email
         return jsonify({"success": True})
+
+    register_failed_attempt(email)
     return jsonify({"success": False, "message": "Incorrect email or password."})
 
 @app.route("/logout")
@@ -163,6 +196,7 @@ def search_users():
     return jsonify([r["email"] for r in rows])
 
 def attach_tags(db, item_ids):
+    """Returns a dict mapping item_id -> [email, ...] for all given item IDs."""
     if not item_ids:
         return {}
     placeholders = ",".join("?" * len(item_ids))

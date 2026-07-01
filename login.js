@@ -29,6 +29,7 @@ async function handleLogin() {
     window.location.href = "/home.html";
   } else {
     error.textContent = data.message;
+    document.getElementById("loginPassword").value = "";
   }
 }
 
